@@ -1,0 +1,59 @@
+#pragma once
+
+#include <KQuickConfigModule>
+#include <QStringList>
+#include <QVariantList>
+#include <QVariantMap>
+
+class WifiHardwareKcm : public KQuickConfigModule
+{
+    Q_OBJECT
+    Q_PROPERTY(QStringList interfaces READ interfaces NOTIFY interfacesChanged)
+    Q_PROPERTY(QString currentInterface READ currentInterface WRITE setCurrentInterface NOTIFY currentInterfaceChanged)
+    Q_PROPERTY(QVariantMap adapterInfo READ adapterInfo NOTIFY adapterInfoChanged)
+    Q_PROPERTY(QVariantList moduleParameters READ moduleParameters NOTIFY moduleParametersChanged)
+    Q_PROPERTY(bool powerSave READ powerSave WRITE setPowerSave NOTIFY runtimeStateChanged)
+    Q_PROPERTY(QString statusMessage READ statusMessage NOTIFY statusMessageChanged)
+
+public:
+    explicit WifiHardwareKcm(QObject *parent, const KPluginMetaData &data);
+
+    QStringList interfaces() const;
+    QString currentInterface() const;
+    void setCurrentInterface(const QString &iface);
+
+    QVariantMap adapterInfo() const;
+    QVariantList moduleParameters() const;
+
+    bool powerSave() const;
+    void setPowerSave(bool enabled);
+
+    QString statusMessage() const;
+
+    Q_INVOKABLE void refresh();
+    Q_INVOKABLE void setParameterValue(const QString &name, const QVariant &value);
+    Q_INVOKABLE void saveAndApply(bool reloadModule);
+
+Q_SIGNALS:
+    void interfacesChanged();
+    void currentInterfaceChanged();
+    void adapterInfoChanged();
+    void moduleParametersChanged();
+    void runtimeStateChanged();
+    void statusMessageChanged();
+
+private:
+    void loadInterfaces();
+    void loadAdapterInfo();
+    void loadModuleParameters();
+    void loadRuntimeState();
+    QString runCommand(const QString &program, const QStringList &args) const;
+
+    QStringList m_interfaces;
+    QString m_currentInterface;
+    QVariantMap m_adapterInfo;
+    QVariantList m_moduleParameters;
+    QVariantMap m_pendingParams;
+    bool m_powerSave = false;
+    QString m_statusMessage;
+};

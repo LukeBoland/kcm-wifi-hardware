@@ -1,0 +1,15 @@
+{
+    "KPlugin": {
+        "Authors": [
+            {
+                "Name": "David Ribeiro"
+            }
+        ],
+        "Description": "Configure hardware-level Wi-Fi adapter and kernel driver settings",
+        "Icon": "network-wireless-hardware",
+        "Name": "Wireless Hardware"
+    },
+    "X-KDE-Keywords": "wifi,wireless,hardware,driver,iwlwifi,ethtool,nl80211,adapter,modprobe",
+    "X-KDE-System-Settings-Parent-Category": "networksettings",
+    "X-KDE-Weight": 40
+}
