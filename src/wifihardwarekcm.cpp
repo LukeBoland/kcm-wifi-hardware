@@ -32,7 +32,7 @@ void WifiHardwareKcm::setCurrentInterface(const QString &iface)
         return;
     }
     m_currentInterface = iface;
-    m_pendingParams.clear();
+    m_pendingParamsByModule.clear();
     Q_EMIT currentInterfaceChanged();
     loadAdapterInfo();
     loadModuleParameters();
@@ -58,12 +58,16 @@ void WifiHardwareKcm::refresh()
     }
 }
 
-void WifiHardwareKcm::setParameterValue(const QString &name, const QVariant &value)
+void WifiHardwareKcm::setParameterValue(const QString &module, const QString &name, const QVariant &value)
 {
-    m_pendingParams.insert(name, value);
+    QVariantMap modMap = m_pendingParamsByModule.value(module).toMap();
+    modMap.insert(name, value);
+    m_pendingParamsByModule.insert(module, modMap);
+
     for (int i = 0; i < m_moduleParameters.size(); ++i) {
         QVariantMap entry = m_moduleParameters[i].toMap();
-        if (entry.value(QStringLiteral("name")).toString() == name) {
+        if (entry.value(QStringLiteral("module")).toString() == module
+            && entry.value(QStringLiteral("name")).toString() == name) {
             entry.insert(QStringLiteral("value"), value);
             m_moduleParameters[i] = entry;
             break;
@@ -86,7 +90,8 @@ void WifiHardwareKcm::saveAndApply(bool reloadModule)
     action.setArguments({
         {QStringLiteral("interface"), m_currentInterface},
         {QStringLiteral("driver"), driver},
-        {QStringLiteral("parameters"), m_pendingParams},
+        {QStringLiteral("holders"), m_adapterInfo.value(QStringLiteral("holders")).toStringList()},
+        {QStringLiteral("parametersByModule"), m_pendingParamsByModule},
         {QStringLiteral("powerSave"), m_powerSave},
         {QStringLiteral("reloadModule"), reloadModule},
     });
@@ -97,7 +102,7 @@ void WifiHardwareKcm::saveAndApply(bool reloadModule)
             m_statusMessage = QStringLiteral("Failed: ") + completedJob->errorString();
         } else {
             m_statusMessage = QStringLiteral("Settings applied and saved to /etc/modprobe.d/99-kcm-wifi-hardware.conf");
-            m_pendingParams.clear();
+            m_pendingParamsByModule.clear();
             refresh();
         }
         Q_EMIT statusMessageChanged();
@@ -131,6 +136,13 @@ void WifiHardwareKcm::loadAdapterInfo()
     const QString driver = QFileInfo(modLink).symLinkTarget().section(QLatin1Char('/'), -1);
     info.insert(QStringLiteral("driver"), driver);
 
+    QStringList holders;
+    if (!driver.isEmpty()) {
+        QDir holdersDir(QStringLiteral("/sys/module/%1/holders").arg(driver));
+        holders = holdersDir.entryList(QDir::Dirs | QDir::NoDotAndDotDot);
+    }
+    info.insert(QStringLiteral("holders"), holders);
+
     const QString ethtoolOut = runCommand(QStringLiteral("ethtool"), {QStringLiteral("-i"), m_currentInterface});
     for (const QString &line : ethtoolOut.split(QLatin1Char('\n'), Qt::SkipEmptyParts)) {
         const int idx = line.indexOf(QLatin1Char(':'));
@@ -158,7 +170,17 @@ void WifiHardwareKcm::loadModuleParameters()
         return;
     }
 
-    const QString modinfoOut = runCommand(QStringLiteral("modinfo"), {QStringLiteral("-p"), driver});
+    loadParametersForModule(driver);
+    for (const QString &holder : m_adapterInfo.value(QStringLiteral("holders")).toStringList()) {
+        loadParametersForModule(holder);
+    }
+
+    Q_EMIT moduleParametersChanged();
+}
+
+void WifiHardwareKcm::loadParametersForModule(const QString &moduleName)
+{
+    const QString modinfoOut = runCommand(QStringLiteral("modinfo"), {QStringLiteral("-p"), moduleName});
     const QRegularExpression re(QStringLiteral("^([^:]+):(.*)\\(([^()]+)\\)\\s*$"));
 
     for (const QString &line : modinfoOut.split(QLatin1Char('\n'), Qt::SkipEmptyParts)) {
@@ -171,7 +193,7 @@ void WifiHardwareKcm::loadModuleParameters()
         const QString type = match.captured(3).trimmed();
 
         QString currentVal;
-        QFile paramFile(QStringLiteral("/sys/module/%1/parameters/%2").arg(driver, name));
+        QFile paramFile(QStringLiteral("/sys/module/%1/parameters/%2").arg(moduleName, name));
         if (paramFile.open(QIODevice::ReadOnly | QIODevice::Text)) {
             currentVal = QString::fromUtf8(paramFile.readAll()).trimmed();
         }
@@ -184,14 +206,13 @@ void WifiHardwareKcm::loadModuleParameters()
         }
 
         m_moduleParameters.append(QVariantMap{
+            {QStringLiteral("module"), moduleName},
             {QStringLiteral("name"), name},
             {QStringLiteral("description"), desc},
             {QStringLiteral("type"), type},
             {QStringLiteral("value"), parsedVal},
         });
     }
-
-    Q_EMIT moduleParametersChanged();
 }
 
 void WifiHardwareKcm::loadRuntimeState()

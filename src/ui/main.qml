@@ -32,7 +32,11 @@ KCM.SimpleKCM {
 
             QQC2.Label {
                 Kirigami.FormData.label: i18n("Kernel Driver:")
-                text: kcm.adapterInfo.driver || i18n("Unknown")
+                text: {
+                    const drv = kcm.adapterInfo.driver || i18n("Unknown")
+                    const holders = kcm.adapterInfo.holders || []
+                    return holders.length > 0 ? drv + " (" + holders.join(", ") + ")" : drv
+                }
             }
 
             QQC2.Label {
@@ -58,20 +62,20 @@ KCM.SimpleKCM {
 
             Kirigami.Separator {
                 Kirigami.FormData.isSection: true
-                Kirigami.FormData.label: i18n("Driver Parameters (%1)", kcm.adapterInfo.driver || "")
+                Kirigami.FormData.label: i18n("Driver Parameters")
             }
 
             Repeater {
                 model: kcm.moduleParameters
 
                 RowLayout {
-                    Kirigami.FormData.label: modelData.name + ":"
+                    Kirigami.FormData.label: "[" + modelData.module + "] " + modelData.name + ":"
                     spacing: Kirigami.Units.smallSpacing
 
                     QQC2.Switch {
                         visible: modelData.type === "bool"
                         checked: Boolean(modelData.value)
-                        onToggled: kcm.setParameterValue(modelData.name, checked)
+                        onToggled: kcm.setParameterValue(modelData.module, modelData.name, checked)
                     }
 
                     QQC2.SpinBox {
@@ -80,13 +84,13 @@ KCM.SimpleKCM {
                         to: 2147483647
                         value: Number(modelData.value)
                         editable: true
-                        onValueModified: kcm.setParameterValue(modelData.name, value)
+                        onValueModified: kcm.setParameterValue(modelData.module, modelData.name, value)
                     }
 
                     QQC2.TextField {
                         visible: modelData.type !== "bool" && modelData.type !== "int" && modelData.type !== "uint"
                         text: String(modelData.value)
-                        onEditingFinished: kcm.setParameterValue(modelData.name, text)
+                        onEditingFinished: kcm.setParameterValue(modelData.module, modelData.name, text)
                     }
 
                     QQC2.Label {

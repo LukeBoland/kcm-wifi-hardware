@@ -31,7 +31,7 @@ public:
     QString statusMessage() const;
 
     Q_INVOKABLE void refresh();
-    Q_INVOKABLE void setParameterValue(const QString &name, const QVariant &value);
+    Q_INVOKABLE void setParameterValue(const QString &module, const QString &name, const QVariant &value);
     Q_INVOKABLE void saveAndApply(bool reloadModule);
 
 Q_SIGNALS:
@@ -46,6 +46,7 @@ private:
     void loadInterfaces();
     void loadAdapterInfo();
     void loadModuleParameters();
+    void loadParametersForModule(const QString &moduleName);
     void loadRuntimeState();
     QString runCommand(const QString &program, const QStringList &args) const;
 
@@ -53,7 +54,7 @@ private:
     QString m_currentInterface;
     QVariantMap m_adapterInfo;
     QVariantList m_moduleParameters;
-    QVariantMap m_pendingParams;
+    QVariantMap m_pendingParamsByModule;
     bool m_powerSave = false;
     QString m_statusMessage;
 };
