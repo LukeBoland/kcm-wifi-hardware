@@ -2,8 +2,6 @@ kcmutils_add_qml_kcm(kcm_wifi_hardware
     SOURCES
         wifihardwarekcm.cpp
         wifihardwarekcm.h
-    QML_FILES
-        ui/main.qml
 )
 
 target_link_libraries(kcm_wifi_hardware
