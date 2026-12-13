@@ -1,18 +1,26 @@
 #include "wifihardwarehelper.h"
 
 #include <KAuth/HelperSupport>
+#include <QDir>
 #include <QFile>
 #include <QProcess>
 #include <QRegularExpression>
+#include <QSettings>
 #include <QTextStream>
 
 KAuth::ActionReply WifiHardwareHelper::apply(const QVariantMap &args)
 {
     const QString iface = args.value(QStringLiteral("interface")).toString();
+    const QString phy = args.value(QStringLiteral("phy")).toString();
     const QString driver = args.value(QStringLiteral("driver")).toString();
     const QStringList holders = args.value(QStringLiteral("holders")).toStringList();
     const QVariantMap paramsByModule = args.value(QStringLiteral("parametersByModule")).toMap();
     const bool powerSave = args.value(QStringLiteral("powerSave")).toBool();
+    const int txPowerLevel = args.value(QStringLiteral("txPowerLevel"), 0).toInt();
+    const bool wowlanMagicPacket = args.value(QStringLiteral("wowlanMagicPacket"), false).toBool();
+    const bool groOffload = args.value(QStringLiteral("groOffload"), true).toBool();
+    const int preferredBand = args.value(QStringLiteral("preferredBand"), 0).toInt();
+    const int roamingAggressiveness = args.value(QStringLiteral("roamingAggressiveness"), 2).toInt();
     const bool reloadModule = args.value(QStringLiteral("reloadModule")).toBool();
 
     const QRegularExpression safeName(QStringLiteral("^[a-zA-Z0-9_-]+$"));
@@ -22,13 +30,78 @@ KAuth::ActionReply WifiHardwareHelper::apply(const QVariantMap &args)
         return reply;
     }
 
-    // 1. Apply runtime power_save via iw
+    // 1. Runtime nl80211 settings via iw
     QProcess::execute(QStringLiteral("iw"), {
         QStringLiteral("dev"), iface, QStringLiteral("set"), QStringLiteral("power_save"),
         powerSave ? QStringLiteral("on") : QStringLiteral("off")
     });
 
-    // 2. Write /etc/modprobe.d/99-kcm-wifi-hardware.conf for all modified modules (driver + holders)
+    if (txPowerLevel == 0) {
+        QProcess::execute(QStringLiteral("iw"), {QStringLiteral("dev"), iface, QStringLiteral("set"), QStringLiteral("txpower"), QStringLiteral("auto")});
+    } else {
+        static const int mBmLevels[] = {2000, 1500, 1200, 900, 500};
+        const int idx = qBound(1, txPowerLevel, 4);
+        QProcess::execute(QStringLiteral("iw"), {
+            QStringLiteral("dev"), iface, QStringLiteral("set"), QStringLiteral("txpower"),
+            QStringLiteral("fixed"), QString::number(mBmLevels[idx])
+        });
+    }
+
+    if (!phy.isEmpty() && safeName.match(phy).hasMatch()) {
+        if (wowlanMagicPacket) {
+            QProcess::execute(QStringLiteral("iw"), {QStringLiteral("phy"), phy, QStringLiteral("wowlan"), QStringLiteral("enable"), QStringLiteral("magic-packet")});
+        } else {
+            QProcess::execute(QStringLiteral("iw"), {QStringLiteral("phy"), phy, QStringLiteral("wowlan"), QStringLiteral("disable")});
+        }
+    }
+
+    // 2. Hardware offloads via ethtool
+    QProcess::execute(QStringLiteral("ethtool"), {
+        QStringLiteral("-K"), iface, QStringLiteral("gro"), groOffload ? QStringLiteral("on") : QStringLiteral("off")
+    });
+
+    // 3. Band preference & roaming aggressiveness via /etc/iwd/main.conf
+    QDir().mkpath(QStringLiteral("/etc/iwd"));
+    QSettings iwdConf(QStringLiteral("/etc/iwd/main.conf"), QSettings::IniFormat);
+    static const int roamThresholds[] = {-85, -80, -75, -70, -65};
+    const int roamDbm = roamThresholds[qBound(0, roamingAggressiveness, 4)];
+    iwdConf.setValue(QStringLiteral("General/RoamThreshold"), roamDbm);
+    iwdConf.setValue(QStringLiteral("General/RoamThreshold5G"), roamDbm - 5);
+
+    switch (preferredBand) {
+    case 1: // 2.4 GHz
+        iwdConf.setValue(QStringLiteral("Rank/BandModifier2_4Ghz"), 2.0);
+        iwdConf.setValue(QStringLiteral("Rank/BandModifier5Ghz"), 0.5);
+        iwdConf.setValue(QStringLiteral("Rank/BandModifier6Ghz"), 0.5);
+        break;
+    case 2: // 5 GHz
+        iwdConf.setValue(QStringLiteral("Rank/BandModifier2_4Ghz"), 0.5);
+        iwdConf.setValue(QStringLiteral("Rank/BandModifier5Ghz"), 2.0);
+        iwdConf.setValue(QStringLiteral("Rank/BandModifier6Ghz"), 0.5);
+        break;
+    case 3: // 6 GHz
+        iwdConf.setValue(QStringLiteral("Rank/BandModifier2_4Ghz"), 0.1);
+        iwdConf.setValue(QStringLiteral("Rank/BandModifier5Ghz"), 0.5);
+        iwdConf.setValue(QStringLiteral("Rank/BandModifier6Ghz"), 2.0);
+        break;
+    case 4: // 5/6 GHz
+        iwdConf.setValue(QStringLiteral("Rank/BandModifier2_4Ghz"), 0.1);
+        iwdConf.setValue(QStringLiteral("Rank/BandModifier5Ghz"), 2.0);
+        iwdConf.setValue(QStringLiteral("Rank/BandModifier6Ghz"), 2.0);
+        break;
+    default: // No preference
+        iwdConf.setValue(QStringLiteral("Rank/BandModifier2_4Ghz"), 1.0);
+        iwdConf.setValue(QStringLiteral("Rank/BandModifier5Ghz"), 1.0);
+        iwdConf.setValue(QStringLiteral("Rank/BandModifier6Ghz"), 1.0);
+        break;
+    }
+    iwdConf.sync();
+
+    if (QProcess::execute(QStringLiteral("systemctl"), {QStringLiteral("is-active"), QStringLiteral("--quiet"), QStringLiteral("iwd")}) == 0) {
+        QProcess::execute(QStringLiteral("systemctl"), {QStringLiteral("restart"), QStringLiteral("iwd")});
+    }
+
+    // 4. Write /etc/modprobe.d/99-kcm-wifi-hardware.conf for all modified modules (driver + holders)
     if (!paramsByModule.isEmpty()) {
         QStringList lines;
         for (auto modIt = paramsByModule.cbegin(); modIt != paramsByModule.cend(); ++modIt) {

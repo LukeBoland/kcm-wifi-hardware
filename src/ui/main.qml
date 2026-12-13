@@ -7,8 +7,8 @@ import org.kde.kcmutils as KCM
 KCM.SimpleKCM {
     id: root
 
-    implicitWidth: Kirigami.Units.gridUnit * 38
-    implicitHeight: Kirigami.Units.gridUnit * 30
+    implicitWidth: Kirigami.Units.gridUnit * 40
+    implicitHeight: Kirigami.Units.gridUnit * 34
 
     ColumnLayout {
         spacing: Kirigami.Units.largeSpacing
@@ -51,13 +51,69 @@ KCM.SimpleKCM {
 
             Kirigami.Separator {
                 Kirigami.FormData.isSection: true
-                Kirigami.FormData.label: i18n("Runtime Settings (nl80211)")
+                Kirigami.FormData.label: i18n("Runtime & Offloads (nl80211 / ethtool)")
             }
 
             QQC2.Switch {
                 Kirigami.FormData.label: i18n("Wi-Fi Power Save:")
                 checked: kcm.powerSave
                 onToggled: kcm.powerSave = checked
+            }
+
+            QQC2.ComboBox {
+                Kirigami.FormData.label: i18n("Transmit Power:")
+                model: [
+                    i18n("5. Highest (Auto)"),
+                    i18n("4. Medium-High (15 dBm)"),
+                    i18n("3. Medium (12 dBm)"),
+                    i18n("2. Medium-Low (9 dBm)"),
+                    i18n("1. Lowest (5 dBm)")
+                ]
+                currentIndex: kcm.txPowerLevel
+                onActivated: (idx) => { kcm.txPowerLevel = idx }
+            }
+
+            QQC2.Switch {
+                Kirigami.FormData.label: i18n("Wake on Magic Packet (WoWLAN):")
+                checked: kcm.wowlanMagicPacket
+                onToggled: kcm.wowlanMagicPacket = checked
+            }
+
+            QQC2.Switch {
+                Kirigami.FormData.label: i18n("Receive Offload (GRO):")
+                checked: kcm.groOffload
+                onToggled: kcm.groOffload = checked
+            }
+
+            Kirigami.Separator {
+                Kirigami.FormData.isSection: true
+                Kirigami.FormData.label: i18n("Band & Roaming Policy (iwd)")
+            }
+
+            QQC2.ComboBox {
+                Kirigami.FormData.label: i18n("Preferred Band:")
+                model: [
+                    i18n("1. No Preference"),
+                    i18n("2. Prefer 2.4 GHz band"),
+                    i18n("3. Prefer 5 GHz band"),
+                    i18n("4. Prefer 6 GHz band"),
+                    i18n("5. Prefer 5/6 GHz bands")
+                ]
+                currentIndex: kcm.preferredBand
+                onActivated: (idx) => { kcm.preferredBand = idx }
+            }
+
+            QQC2.ComboBox {
+                Kirigami.FormData.label: i18n("Roaming Aggressiveness:")
+                model: [
+                    i18n("1. Lowest (-85 dBm)"),
+                    i18n("2. Medium-Low (-80 dBm)"),
+                    i18n("3. Medium (-75 dBm)"),
+                    i18n("4. Medium-High (-70 dBm)"),
+                    i18n("5. Highest (-65 dBm)")
+                ]
+                currentIndex: kcm.roamingAggressiveness
+                onActivated: (idx) => { kcm.roamingAggressiveness = idx }
             }
 
             Kirigami.Separator {

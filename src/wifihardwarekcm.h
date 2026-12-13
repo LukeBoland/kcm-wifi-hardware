@@ -13,6 +13,11 @@ class WifiHardwareKcm : public KQuickConfigModule
     Q_PROPERTY(QVariantMap adapterInfo READ adapterInfo NOTIFY adapterInfoChanged)
     Q_PROPERTY(QVariantList moduleParameters READ moduleParameters NOTIFY moduleParametersChanged)
     Q_PROPERTY(bool powerSave READ powerSave WRITE setPowerSave NOTIFY runtimeStateChanged)
+    Q_PROPERTY(int txPowerLevel READ txPowerLevel WRITE setTxPowerLevel NOTIFY runtimeStateChanged)
+    Q_PROPERTY(bool wowlanMagicPacket READ wowlanMagicPacket WRITE setWowlanMagicPacket NOTIFY runtimeStateChanged)
+    Q_PROPERTY(bool groOffload READ groOffload WRITE setGroOffload NOTIFY runtimeStateChanged)
+    Q_PROPERTY(int preferredBand READ preferredBand WRITE setPreferredBand NOTIFY runtimeStateChanged)
+    Q_PROPERTY(int roamingAggressiveness READ roamingAggressiveness WRITE setRoamingAggressiveness NOTIFY runtimeStateChanged)
     Q_PROPERTY(QString statusMessage READ statusMessage NOTIFY statusMessageChanged)
 
 public:
@@ -27,6 +32,21 @@ public:
 
     bool powerSave() const;
     void setPowerSave(bool enabled);
+
+    int txPowerLevel() const;
+    void setTxPowerLevel(int level);
+
+    bool wowlanMagicPacket() const;
+    void setWowlanMagicPacket(bool enabled);
+
+    bool groOffload() const;
+    void setGroOffload(bool enabled);
+
+    int preferredBand() const;
+    void setPreferredBand(int band);
+
+    int roamingAggressiveness() const;
+    void setRoamingAggressiveness(int level);
 
     QString statusMessage() const;
 
@@ -56,5 +76,10 @@ private:
     QVariantList m_moduleParameters;
     QVariantMap m_pendingParamsByModule;
     bool m_powerSave = false;
+    int m_txPowerLevel = 0; // 0=Auto/Highest, 1=75%, 2=50%, 3=25%, 4=Lowest
+    bool m_wowlanMagicPacket = false;
+    bool m_groOffload = true;
+    int m_preferredBand = 0; // 0=Auto, 1=2.4G, 2=5G, 3=6G, 4=5/6G
+    int m_roamingAggressiveness = 2; // 0=Lowest .. 4=Highest (default 2=Medium)
     QString m_statusMessage;
 };
