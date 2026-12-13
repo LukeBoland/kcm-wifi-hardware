@@ -1,0 +1,100 @@
+{
+    "iwlwifi": {
+        "11n_disable": {
+            "label": "802.11n / Aggregation Mode",
+            "description": "Control 802.11n and frame aggregation behavior.",
+            "options": [
+                { "value": 0, "label": "Enabled (Default)" },
+                { "value": 1, "label": "Disable 802.11n" },
+                { "value": 2, "label": "Disable TX Aggregation" },
+                { "value": 4, "label": "Disable RX Aggregation" },
+                { "value": 8, "label": "Enable TX Aggregation" }
+            ]
+        },
+        "disable_11ac": {
+            "label": "Disable 802.11ac (Wi-Fi 5)",
+            "description": "Disable VHT / Wi-Fi 5 capability."
+        },
+        "disable_11ax": {
+            "label": "Disable 802.11ax (Wi-Fi 6 / 6E)",
+            "description": "Disable HE / Wi-Fi 6 and 6E capability."
+        },
+        "disable_11be": {
+            "label": "Disable 802.11be (Wi-Fi 7)",
+            "description": "Disable EHT / Wi-Fi 7 capability."
+        },
+        "amsdu_size": {
+            "label": "A-MSDU Frame Size",
+            "description": "Maximum aggregated MSDU size.",
+            "options": [
+                { "value": 0, "label": "Automatic (Default)" },
+                { "value": 4, "label": "2 KB" },
+                { "value": 1, "label": "4 KB" },
+                { "value": 2, "label": "8 KB" },
+                { "value": 3, "label": "12 KB" }
+            ]
+        },
+        "bt_coex_active": {
+            "label": "Bluetooth Coexistence",
+            "description": "Coordinate 2.4 GHz radio timing with Bluetooth."
+        },
+        "led_mode": {
+            "label": "Wi-Fi LED Mode",
+            "description": "Hardware activity LED behavior.",
+            "options": [
+                { "value": 0, "label": "System Default" },
+                { "value": 1, "label": "Always On" },
+                { "value": 2, "label": "Blink on Activity" },
+                { "value": 3, "label": "RF Kill Indicator" }
+            ]
+        },
+        "power_save": {
+            "label": "Driver Power Saving",
+            "description": "Enable low-level driver power management."
+        },
+        "power_level": {
+            "label": "Legacy Power Save Level",
+            "description": "Power save aggressiveness for legacy iwldvm adapters (ignored by iwlmvm).",
+            "options": [
+                { "value": 1, "label": "1 - Lowest Power Save (Default)" },
+                { "value": 2, "label": "2 - Low Power Save" },
+                { "value": 3, "label": "3 - Medium Power Save" },
+                { "value": 4, "label": "4 - High Power Save" },
+                { "value": 5, "label": "5 - Maximum Power Save" }
+            ]
+        },
+        "swcrypto": {
+            "label": "Software Encryption",
+            "description": "Use CPU software crypto instead of hardware offload."
+        },
+        "uapsd_disable": {
+            "label": "U-APSD Support",
+            "description": "Unscheduled Automatic Power Save Delivery mode.",
+            "options": [
+                { "value": 0, "label": "Enabled" },
+                { "value": 1, "label": "Disable for Infrastructure (BSS)" },
+                { "value": 2, "label": "Disable for Wi-Fi Direct (P2P)" },
+                { "value": 3, "label": "Disabled (All)" }
+            ]
+        },
+        "nvm_file": {
+            "label": "Custom NVM File",
+            "description": "Override firmware NVM configuration filename."
+        },
+        "fw_restart": {
+            "label": "Automatic Firmware Restart",
+            "description": "Automatically recover and restart firmware after errors."
+        }
+    },
+    "iwlmvm": {
+        "power_scheme": {
+            "label": "Power Management Scheme",
+            "description": "Controls adapter power saving vs. latency on modern Intel cards (AX211).",
+            "options": [
+                { "value": 1, "label": "Active (No Power Save)" },
+                { "value": 2, "label": "Balanced (Default)" },
+                { "value": 3, "label": "Low Power" }
+            ]
+        }
+    }
+}

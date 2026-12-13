@@ -14,6 +14,8 @@ target_link_libraries(kcm_wifi_hardware
         KF6::AuthCore
 )
 
+install(FILES data/param_metadata.json DESTINATION ${KDE_INSTALL_DATADIR}/kcm-wifi-hardware)
+
 add_executable(kcm_wifi_hardware_helper
     helper/wifihardwarehelper.cpp
     helper/wifihardwarehelper.h

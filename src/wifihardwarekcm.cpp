@@ -7,11 +7,40 @@
 #include <QDir>
 #include <QFile>
 #include <QFileInfo>
+#include <QJsonArray>
+#include <QJsonDocument>
+#include <QJsonObject>
 #include <QProcess>
 #include <QRegularExpression>
 #include <QSettings>
+#include <QStandardPaths>
 
 K_PLUGIN_CLASS_WITH_JSON(WifiHardwareKcm, "kcm_wifi_hardware.json")
+
+namespace {
+QString prettifyName(const QString &raw)
+{
+    QStringList parts = raw.split(QLatin1Char('_'), Qt::SkipEmptyParts);
+    for (QString &p : parts) {
+        if (!p.isEmpty()) {
+            p[0] = p[0].toUpper();
+        }
+    }
+    return parts.join(QLatin1Char(' '));
+}
+
+QJsonObject loadMetadataFile()
+{
+    const QString path = QStandardPaths::locate(
+        QStandardPaths::GenericDataLocation,
+        QStringLiteral("kcm-wifi-hardware/param_metadata.json"));
+    QFile f(path);
+    if (!f.open(QIODevice::ReadOnly)) {
+        return {};
+    }
+    return QJsonDocument::fromJson(f.readAll()).object();
+}
+}
 
 WifiHardwareKcm::WifiHardwareKcm(QObject *parent, const KPluginMetaData &data)
     : KQuickConfigModule(parent, data)
@@ -236,8 +265,12 @@ void WifiHardwareKcm::loadModuleParameters()
 
 void WifiHardwareKcm::loadParametersForModule(const QString &moduleName)
 {
+    static const QJsonObject allMeta = loadMetadataFile();
+    const QJsonObject modMeta = allMeta.value(moduleName).toObject();
+
     const QString modinfoOut = runCommand(QStringLiteral("modinfo"), {QStringLiteral("-p"), moduleName});
     const QRegularExpression re(QStringLiteral("^([^:]+):(.*)\\(([^()]+)\\)\\s*$"));
+    const QRegularExpression rangeRe(QStringLiteral("range\\s+from\\s+(-?\\d+)\\s*[-–]\\s*(-?\\d+)"), QRegularExpression::CaseInsensitiveOption);
 
     for (const QString &line : modinfoOut.split(QLatin1Char('\n'), Qt::SkipEmptyParts)) {
         const auto match = re.match(line);
@@ -245,7 +278,7 @@ void WifiHardwareKcm::loadParametersForModule(const QString &moduleName)
             continue;
         }
         const QString name = match.captured(1).trimmed();
-        const QString desc = match.captured(2).trimmed();
+        QString desc = match.captured(2).trimmed();
         const QString type = match.captured(3).trimmed();
 
         QString currentVal;
@@ -254,18 +287,57 @@ void WifiHardwareKcm::loadParametersForModule(const QString &moduleName)
             currentVal = QString::fromUtf8(paramFile.readAll()).trimmed();
         }
 
+        const QJsonObject paramMeta = modMeta.value(name).toObject();
+        const QString label = paramMeta.contains(QStringLiteral("label"))
+            ? paramMeta.value(QStringLiteral("label")).toString()
+            : prettifyName(name);
+        if (paramMeta.contains(QStringLiteral("description"))) {
+            desc = paramMeta.value(QStringLiteral("description")).toString();
+        } else if (!desc.isEmpty()) {
+            desc[0] = desc[0].toUpper();
+        }
+
         QVariant parsedVal = currentVal;
-        if (type == QStringLiteral("bool")) {
+        QString controlType = QStringLiteral("text");
+        QVariantList options;
+        int minVal = 0;
+        int maxVal = 100;
+
+        if (paramMeta.contains(QStringLiteral("options"))) {
+            controlType = QStringLiteral("enum");
+            parsedVal = currentVal.toInt();
+            for (const QJsonValue &optVal : paramMeta.value(QStringLiteral("options")).toArray()) {
+                const QJsonObject optObj = optVal.toObject();
+                options.append(QVariantMap{
+                    {QStringLiteral("value"), optObj.value(QStringLiteral("value")).toInt()},
+                    {QStringLiteral("label"), optObj.value(QStringLiteral("label")).toString()},
+                });
+            }
+        } else if (type == QStringLiteral("bool")) {
+            controlType = QStringLiteral("bool");
             parsedVal = (currentVal == QStringLiteral("Y") || currentVal == QStringLiteral("1"));
         } else if (type == QStringLiteral("int") || type == QStringLiteral("uint")) {
+            controlType = QStringLiteral("range");
             parsedVal = currentVal.toInt();
+            const auto rm = rangeRe.match(desc);
+            if (rm.hasMatch()) {
+                minVal = rm.captured(1).toInt();
+                maxVal = rm.captured(2).toInt();
+            } else {
+                minVal = paramMeta.value(QStringLiteral("min")).toInt(type == QStringLiteral("uint") ? 0 : -1);
+                maxVal = paramMeta.value(QStringLiteral("max")).toInt(qMax(16, parsedVal.toInt()));
+            }
         }
 
         m_moduleParameters.append(QVariantMap{
             {QStringLiteral("module"), moduleName},
             {QStringLiteral("name"), name},
+            {QStringLiteral("label"), label},
             {QStringLiteral("description"), desc},
-            {QStringLiteral("type"), type},
+            {QStringLiteral("controlType"), controlType},
+            {QStringLiteral("options"), options},
+            {QStringLiteral("min"), minVal},
+            {QStringLiteral("max"), maxVal},
             {QStringLiteral("value"), parsedVal},
         });
     }
@@ -295,15 +367,15 @@ void WifiHardwareKcm::loadRuntimeState()
     const double mod5 = iwdConf.value(QStringLiteral("Rank/BandModifier5Ghz"), 1.0).toDouble();
     const double mod24 = iwdConf.value(QStringLiteral("Rank/BandModifier2_4Ghz"), 1.0).toDouble();
     if (mod6 > 1.5 && mod5 > 1.5) {
-        m_preferredBand = 4; // 5/6 GHz
+        m_preferredBand = 4;
     } else if (mod6 > 1.5) {
-        m_preferredBand = 3; // 6 GHz
+        m_preferredBand = 3;
     } else if (mod5 > 1.5) {
-        m_preferredBand = 2; // 5 GHz
+        m_preferredBand = 2;
     } else if (mod24 > 1.5) {
-        m_preferredBand = 1; // 2.4 GHz
+        m_preferredBand = 1;
     } else {
-        m_preferredBand = 0; // No preference
+        m_preferredBand = 0;
     }
 
     const int roam = iwdConf.value(QStringLiteral("General/RoamThreshold"), -75).toInt();

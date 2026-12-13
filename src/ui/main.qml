@@ -31,12 +31,8 @@ KCM.SimpleKCM {
             }
 
             QQC2.Label {
-                Kirigami.FormData.label: i18n("Kernel Driver:")
-                text: {
-                    const drv = kcm.adapterInfo.driver || i18n("Unknown")
-                    const holders = kcm.adapterInfo.holders || []
-                    return holders.length > 0 ? drv + " (" + holders.join(", ") + ")" : drv
-                }
+                Kirigami.FormData.label: i18n("Driver:")
+                text: kcm.adapterInfo.driver || i18n("Unknown")
             }
 
             QQC2.Label {
@@ -51,7 +47,7 @@ KCM.SimpleKCM {
 
             Kirigami.Separator {
                 Kirigami.FormData.isSection: true
-                Kirigami.FormData.label: i18n("Runtime & Offloads (nl80211 / ethtool)")
+                Kirigami.FormData.label: i18n("Runtime & Offloads")
             }
 
             QQC2.Switch {
@@ -63,18 +59,18 @@ KCM.SimpleKCM {
             QQC2.ComboBox {
                 Kirigami.FormData.label: i18n("Transmit Power:")
                 model: [
-                    i18n("5. Highest (Auto)"),
-                    i18n("4. Medium-High (15 dBm)"),
-                    i18n("3. Medium (12 dBm)"),
-                    i18n("2. Medium-Low (9 dBm)"),
-                    i18n("1. Lowest (5 dBm)")
+                    i18n("Highest (Auto)"),
+                    i18n("Medium-High (15 dBm)"),
+                    i18n("Medium (12 dBm)"),
+                    i18n("Medium-Low (9 dBm)"),
+                    i18n("Lowest (5 dBm)")
                 ]
                 currentIndex: kcm.txPowerLevel
                 onActivated: (idx) => { kcm.txPowerLevel = idx }
             }
 
             QQC2.Switch {
-                Kirigami.FormData.label: i18n("Wake on Magic Packet (WoWLAN):")
+                Kirigami.FormData.label: i18n("Wake on Magic Packet:")
                 checked: kcm.wowlanMagicPacket
                 onToggled: kcm.wowlanMagicPacket = checked
             }
@@ -87,17 +83,17 @@ KCM.SimpleKCM {
 
             Kirigami.Separator {
                 Kirigami.FormData.isSection: true
-                Kirigami.FormData.label: i18n("Band & Roaming Policy (iwd)")
+                Kirigami.FormData.label: i18n("Band & Roaming Policy")
             }
 
             QQC2.ComboBox {
                 Kirigami.FormData.label: i18n("Preferred Band:")
                 model: [
-                    i18n("1. No Preference"),
-                    i18n("2. Prefer 2.4 GHz band"),
-                    i18n("3. Prefer 5 GHz band"),
-                    i18n("4. Prefer 6 GHz band"),
-                    i18n("5. Prefer 5/6 GHz bands")
+                    i18n("No Preference"),
+                    i18n("Prefer 2.4 GHz"),
+                    i18n("Prefer 5 GHz"),
+                    i18n("Prefer 6 GHz"),
+                    i18n("Prefer 5 / 6 GHz")
                 ]
                 currentIndex: kcm.preferredBand
                 onActivated: (idx) => { kcm.preferredBand = idx }
@@ -106,11 +102,11 @@ KCM.SimpleKCM {
             QQC2.ComboBox {
                 Kirigami.FormData.label: i18n("Roaming Aggressiveness:")
                 model: [
-                    i18n("1. Lowest (-85 dBm)"),
-                    i18n("2. Medium-Low (-80 dBm)"),
-                    i18n("3. Medium (-75 dBm)"),
-                    i18n("4. Medium-High (-70 dBm)"),
-                    i18n("5. Highest (-65 dBm)")
+                    i18n("Lowest (-85 dBm)"),
+                    i18n("Medium-Low (-80 dBm)"),
+                    i18n("Medium (-75 dBm)"),
+                    i18n("Medium-High (-70 dBm)"),
+                    i18n("Highest (-65 dBm)")
                 ]
                 currentIndex: kcm.roamingAggressiveness
                 onActivated: (idx) => { kcm.roamingAggressiveness = idx }
@@ -118,33 +114,50 @@ KCM.SimpleKCM {
 
             Kirigami.Separator {
                 Kirigami.FormData.isSection: true
-                Kirigami.FormData.label: i18n("Driver Parameters")
+                Kirigami.FormData.label: i18n("Advanced Hardware Settings")
             }
 
             Repeater {
                 model: kcm.moduleParameters
 
                 RowLayout {
-                    Kirigami.FormData.label: "[" + modelData.module + "] " + modelData.name + ":"
+                    Kirigami.FormData.label: modelData.label + ":"
                     spacing: Kirigami.Units.smallSpacing
 
                     QQC2.Switch {
-                        visible: modelData.type === "bool"
+                        visible: modelData.controlType === "bool"
                         checked: Boolean(modelData.value)
                         onToggled: kcm.setParameterValue(modelData.module, modelData.name, checked)
                     }
 
+                    QQC2.ComboBox {
+                        visible: modelData.controlType === "enum"
+                        textRole: "label"
+                        valueRole: "value"
+                        model: modelData.options
+                        currentIndex: {
+                            const opts = modelData.options || []
+                            for (let i = 0; i < opts.length; ++i) {
+                                if (opts[i].value === Number(modelData.value)) return i
+                            }
+                            return 0
+                        }
+                        onActivated: (idx) => {
+                            kcm.setParameterValue(modelData.module, modelData.name, modelData.options[idx].value)
+                        }
+                    }
+
                     QQC2.SpinBox {
-                        visible: modelData.type === "int" || modelData.type === "uint"
-                        from: modelData.type === "uint" ? 0 : -2147483647
-                        to: 2147483647
+                        visible: modelData.controlType === "range"
+                        from: Number(modelData.min)
+                        to: Number(modelData.max)
                         value: Number(modelData.value)
-                        editable: true
+                        editable: false
                         onValueModified: kcm.setParameterValue(modelData.module, modelData.name, value)
                     }
 
                     QQC2.TextField {
-                        visible: modelData.type !== "bool" && modelData.type !== "int" && modelData.type !== "uint"
+                        visible: modelData.controlType === "text"
                         text: String(modelData.value)
                         onEditingFinished: kcm.setParameterValue(modelData.module, modelData.name, text)
                     }
