@@ -1,5 +1,5 @@
 [org.kde.kcm.wifihardware.helper.apply]
 Name=Apply Wireless Hardware Settings
 Description=Save Wi-Fi kernel driver parameters and apply runtime adapter settings
-Policy=auth_admin_keep
+Policy=auth_admin
 Persistence=session
